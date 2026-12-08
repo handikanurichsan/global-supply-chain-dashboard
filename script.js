@@ -265,9 +265,39 @@ function renderSalesTrend(data) {
 
 /* ═══════════════════════════════════════════
    5c. REVENUE BY REGION (Bar Chart, Top 10)
+   • Always shows Top 10 regions from rawData
+   • Highlights selected region in blue (#0284C7),
+     dims all others to grey (#CBD5E1) when a filter is active
 ════════════════════════════════════════════ */
 function renderRegionChart(data) {
-  const top = sortedTop(groupSum(data, 'region', 'sales'), 10);
+  // Always build Top 10 from the FULL dataset so the chart stays stable
+  const top = sortedTop(groupSum(rawData, 'region', 'sales'), 10);
+
+  // Per-region filtered revenue (for tooltip accuracy when filter is active)
+  const filteredMap = groupSum(data, 'region', 'sales');
+
+  const selectedRegion = filters.region; // 'All' or a specific region name
+  const isFiltered = selectedRegion !== 'All';
+
+  const bgColors = top.map(r =>
+    !isFiltered
+      ? colorA(top.indexOf(r), 0.8)                                  // normal palette
+      : r.label === selectedRegion
+        ? 'rgba(2,132,199,0.85)'                                      // highlight #0284C7
+        : 'rgba(203,213,225,0.6)'                                     // dim #CBD5E1
+  );
+  const borderColors = top.map(r =>
+    !isFiltered
+      ? color(top.indexOf(r))
+      : r.label === selectedRegion
+        ? '#0284C7'
+        : '#CBD5E1'
+  );
+
+  // Values: use filtered revenue when active, full revenue when not
+  const values = top.map(r =>
+    isFiltered ? (filteredMap.get(r.label) || 0) : r.value
+  );
 
   destroyChart('region');
   const ctx = document.getElementById('chart-region').getContext('2d');
@@ -277,11 +307,12 @@ function renderRegionChart(data) {
       labels: top.map(r => r.label),
       datasets: [{
         label: 'Revenue (USD)',
-        data: top.map(r => r.value),
-        backgroundColor: top.map((_, i) => colorA(i, 0.8)),
-        borderColor:     top.map((_, i) => color(i)),
+        data: values,
+        backgroundColor: bgColors,
+        borderColor: borderColors,
         borderWidth: 1.5,
         borderRadius: 6,
+        maxBarThickness: 60,
       }]
     },
     options: {
@@ -299,10 +330,45 @@ function renderRegionChart(data) {
 }
 
 /* ═══════════════════════════════════════════
-   5d. REVENUE BY MARKET (Bar Chart)
+   5d. REVENUE BY MARKET (Polar Area Chart)
+   • Always shows all markets from rawData
+   • Highlights market(s) of the selected region in blue (#0284C7),
+     dims others to grey (#CBD5E1) when a filter is active
 ════════════════════════════════════════════ */
 function renderMarketChart(data) {
-  const top = sortedTop(groupSum(data, 'market', 'sales'));
+  // Always build market list from the FULL dataset
+  const top = sortedTop(groupSum(rawData, 'market', 'sales'));
+
+  // Per-market filtered revenue (for tooltip accuracy)
+  const filteredMap = groupSum(data, 'market', 'sales');
+
+  const selectedRegion = filters.region;
+  const isFiltered = selectedRegion !== 'All';
+
+  // Determine which market(s) the selected region belongs to
+  const selectedMarkets = isFiltered
+    ? new Set(rawData.filter(r => r.region === selectedRegion).map(r => r.market))
+    : new Set();
+
+  const bgColors = top.map((r, i) =>
+    !isFiltered
+      ? colorA(i, 0.75)
+      : selectedMarkets.has(r.label)
+        ? 'rgba(2,132,199,0.85)'
+        : 'rgba(203,213,225,0.5)'
+  );
+  const borderColors = top.map((r, i) =>
+    !isFiltered
+      ? color(i)
+      : selectedMarkets.has(r.label)
+        ? '#0284C7'
+        : '#CBD5E1'
+  );
+
+  // Values: use filtered revenue when active, full revenue when not
+  const values = top.map(r =>
+    isFiltered ? (filteredMap.get(r.label) || 0) : r.value
+  );
 
   destroyChart('market');
   const ctx = document.getElementById('chart-market').getContext('2d');
@@ -312,9 +378,9 @@ function renderMarketChart(data) {
       labels: top.map(r => r.label),
       datasets: [{
         label: 'Revenue (USD)',
-        data: top.map(r => r.value),
-        backgroundColor: top.map((_, i) => colorA(i, 0.75)),
-        borderColor:     top.map((_, i) => color(i)),
+        data: values,
+        backgroundColor: bgColors,
+        borderColor: borderColors,
         borderWidth: 2,
       }]
     },
@@ -373,6 +439,7 @@ function renderCategoryRevenueChart(data) {
         borderColor:     top.map((_, i) => color(i)),
         borderWidth: 1.5,
         borderRadius: 4,
+        maxBarThickness: 60,
       }]
     },
     options: {
@@ -409,6 +476,7 @@ function renderCategoryQtyChart(data) {
         borderColor:     top.map((_, i) => color(i + 5)),
         borderWidth: 1.5,
         borderRadius: 4,
+        maxBarThickness: 60,
       }]
     },
     options: {
